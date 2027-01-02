@@ -21,6 +21,9 @@ use cubecl_server::stream::StreamCapture;
 use cudarc::driver::sys::{CUDA_MEMCPY2D_st, CUmemorytype, CUstream_st, cuMemcpy2DAsync_v2};
 use std::ffi::c_void;
 
+/// The largest copy from pageable memory the driver sends along with its commands.
+const INLINE_COPY_BYTES: usize = 64 * 1024;
+
 impl DeviceStream for Stream {
     type Fence = Fence;
     type DeviceStorage = GpuStorage;
@@ -158,9 +161,20 @@ impl Driver for Cuda {
                     backtrace: cubecl_environment::backtrace::BackTrace::capture(),
                 });
             }
+            // The driver sends a small copy along with its commands, but only from pageable
+            // memory: from the pinned memory `data` is in, it is a DMA that stalls the stream for
+            // some 60 us. It is done with pageable memory when the call returns.
+            let pageable;
+            let data = match data.len() <= INLINE_COPY_BYTES {
+                true => {
+                    pageable = data.to_vec();
+                    &pageable[..]
+                }
+                false => data,
+            };
             // SAFETY: the destination is contiguous, the bound check above
-            // covers it, and `data` is a live host slice the caller keeps
-            // alive until the stream is synchronized.
+            // covers it, and `data` is pageable, or a live host slice the
+            // caller keeps alive until the stream is synchronized.
             return unsafe {
                 cudarc::driver::result::memcpy_htod_async(resource.ptr, data, stream.sys)
                     .map_err(|err| copy_failed("memcpy_htod_async", err, layout))
