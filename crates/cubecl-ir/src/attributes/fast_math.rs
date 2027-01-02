@@ -26,9 +26,10 @@ pub fn fast_math(ctx: &Context, op: Ptr<Operation>) -> EnumSet<FastMath> {
         .unwrap_or_default()
 }
 
-/// Keep `flags` on `op` if it computes a float.
+/// Keep `flags` on `op` if it computes a float, or a vector of them.
 pub(crate) fn set_fast_math(ctx: &Context, op: &dyn OneResultInterface, flags: EnumSet<FastMath>) {
-    if op.get_result(ctx).is_float(ctx) {
+    let scalar = op.get_result(ctx).try_get_scalar_elem_ty(ctx);
+    if scalar.is_some_and(|ty| ty.is_float(ctx)) {
         let attr = FastMathAttr(flags.as_u64());
         op.get_operation().set_attr(ctx, &ATTR_FAST_MATH, attr);
     }

@@ -2,11 +2,11 @@
 
 use crate::shared::offline_kernels::{
     ProductA, Wait, bf16_math_kernel, byte_permutes_kernel, carried_sum_around_walk_kernel,
-    counted_walk_kernel, fast_math_scope_kernel, fence_poll_kernel, fence_send_kernel,
-    fragment_registers_kernel, keep_largest_kernel, keep_largest_rounds_kernel, mma_rounds_kernel,
-    nested_calls_kernel, nested_calls_with_source_kernel, packed_dot_products_kernel,
-    plane_moves_kernel, relay_kernel, scale_kernel, strided_walk_kernel, struct_fields_kernel,
-    tally_kernel, tile_product_kernel,
+    counted_walk_kernel, fast_math_scope_kernel, fast_transcendentals_kernel, fence_poll_kernel,
+    fence_send_kernel, fragment_registers_kernel, keep_largest_kernel, keep_largest_rounds_kernel,
+    mma_rounds_kernel, nested_calls_kernel, nested_calls_with_source_kernel,
+    packed_dot_products_kernel, plane_moves_kernel, relay_kernel, scale_kernel,
+    strided_walk_kernel, struct_fields_kernel, tally_kernel, tile_product_kernel,
 };
 use crate::target::LlvmTarget;
 use crate::{PlironArtifact, PlironCompiler, PlironOptions, nvptx::ptx_version::PtxVersion};
@@ -43,12 +43,23 @@ fn fast_math_approximates_f32_in_its_own_scope() {
         ("div.rn.f32", 1),
         ("sqrt.rn.f32", 2),
         ("rcp.rn.f32", 1),
-        ("div.approx.f32", 1),
-        ("\tsqrt.approx.f32", 1),
-        ("rsqrt.approx.f32", 1),
+        ("div.approx.ftz.f32", 1),
+        ("\tsqrt.approx.ftz.f32", 1),
+        ("rsqrt.approx.ftz.f32", 1),
     ] {
         assert_eq!(ptx.matches(op).count(), count, "{op}:\n{ptx}");
     }
+}
+
+/// One instruction a lane, and nothing of libdevice.
+#[test]
+fn fast_math_approximates_each_lane_of_a_vector() {
+    let ptx = ptx_of(fast_transcendentals_kernel(), 89);
+    for op in ["ex2", "lg2", "sin", "cos"] {
+        let instruction = format!("{op}.approx.ftz.f32");
+        assert_eq!(ptx.matches(&instruction).count(), 2, "{op}:\n{ptx}");
+    }
+    assert!(!ptx.contains(".func"), "{ptx}");
 }
 
 #[test]

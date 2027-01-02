@@ -38,18 +38,25 @@ enabled flags, but the implementation is driver-specific.
 
 #### CUDA/HIP
 
-A division or square root is an approximate instruction when all its required flags are present. Only
-`f32` is supported, other float types are not affected by math flags on CUDA/HIP. Note that some of
-these are guesswork, because CUDA lacks documentation on special value handling.
+An operation is approximated when all its required flags are present. Only `f32` is supported, other
+float types are not affected by math flags on CUDA/HIP. Note that some of these are guesswork,
+because CUDA lacks documentation on special value handling.
 
-| CubeCL Function   | PTX instruction | Required Flags                                                            |
-| ----------------- | --------------- | ------------------------------------------------------------------------- |
-| `a / b`           | `div.approx`    | `AllowReciprocal \| ReducedPrecision \| UnsignedZero \| NotInf`           |
-| `recip(a)`        | `rcp.approx`    | `AllowReciprocal \| ReducedPrecision \| UnsignedZero \| NotInf`           |
-| `sqrt(a)`         | `sqrt.approx`   | `ReducedPrecision \| NotNaN \| NotInf`                                    |
-| `inverse_sqrt(a)` | `rsqrt.approx`  | `AllowReciprocal \| ReducedPrecision \| UnsignedZero \| NotInf \| NotNaN` |
-| `normalize(a)`    | `rsqrt.approx`  | `AllowReciprocal \| ReducedPrecision \| UnsignedZero \| NotInf \| NotNaN` |
-| `magnitude(a)`    | `sqrt.approx`   | `ReducedPrecision \| NotNaN \| NotInf`                                    |
+On CUDA each is a single PTX instruction, which also flushes subnormal numbers to zero. `exp` and
+`log` scale its operand or result. On HIP, LLVM picks the approximation.
+
+| CubeCL Function   | PTX instruction | Required Flags                                                  |
+| ----------------- | --------------- | --------------------------------------------------------------- |
+| `a / b`           | `div.approx`    | `AllowReciprocal \| ReducedPrecision \| UnsignedZero \| NotInf` |
+| `recip(a)`        | `div.approx`    | `AllowReciprocal \| ReducedPrecision \| UnsignedZero \| NotInf` |
+| `sqrt(a)`         | `sqrt.approx`   | `ReducedPrecision \| NotNaN \| NotInf`                          |
+| `inverse_sqrt(a)` | `rsqrt.approx`  | `ReducedPrecision \| NotNaN \| NotInf`                          |
+| `magnitude(a)`    | `sqrt.approx`   | `ReducedPrecision \| NotNaN \| NotInf`                          |
+| `exp(a)`          | `ex2.approx`    | `ReducedPrecision \| NotNaN \| NotInf`                          |
+| `exp2(a)`         | `ex2.approx`    | `ReducedPrecision \| NotNaN \| NotInf`                          |
+| `log(a)`          | `lg2.approx`    | `ReducedPrecision \| NotNaN \| NotInf`                          |
+| `sin(a)`          | `sin.approx`    | `ReducedPrecision \| NotNaN \| NotInf`                          |
+| `cos(a)`          | `cos.approx`    | `ReducedPrecision \| NotNaN \| NotInf`                          |
 
 #### Other Backends
 

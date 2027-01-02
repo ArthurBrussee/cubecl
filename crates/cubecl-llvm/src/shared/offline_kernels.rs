@@ -571,6 +571,29 @@ pub(crate) fn fast_math_scope_kernel<F: Float>() -> impl CubeKernel {
 }
 
 #[cfg(feature = "nvptx")]
+#[cube(launch, fast_math = FastMath::all())]
+fn fast_transcendentals(values: &[Vector<f32, Const<2>>], output: &mut [Vector<f32, Const<2>>]) {
+    let x = values[0];
+    output[0] = x.exp() + x.ln() + x.sin() + x.cos();
+}
+
+#[cfg(feature = "nvptx")]
+pub(crate) fn fast_transcendentals_kernel() -> impl CubeKernel {
+    let settings = KernelSettings::new(
+        *CubeDim::new_1d(1),
+        ExecutionMode::Unchecked,
+        AddressType::U32,
+    );
+    fast_transcendentals::FastTranscendentals::new(
+        settings,
+        device_properties(32),
+        Arc::new(TargetProperties::default()),
+        BufferCompilationArg { inplace: None },
+        BufferCompilationArg { inplace: None },
+    )
+}
+
+#[cfg(feature = "nvptx")]
 #[cube(launch)]
 fn packed_dot_products(a: &[i32], b: &[i32], sums: &mut [i32]) {
     let unit = UNIT_POS as usize;
