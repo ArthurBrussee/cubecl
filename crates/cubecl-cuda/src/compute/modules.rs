@@ -99,10 +99,18 @@ impl DeviceLoader for CudaDeviceLoader {
         // A stored environment may carry machine code from a newer driver than this one, which
         // refuses it: the PTX is then assembled again here, and the spills of what it assembles
         // are not checked again.
-        // SAFETY: both are machine code a driver assembled: the artifact's, and the one assembled
-        // again from its PTX.
+        //
+        // The machine code `cuLink*` assembles is relocatable, where shuffles are calls and the
+        // atomics that return nothing still return, so it is only for the line table, which takes
+        // a JIT option. Given the PTX, the driver assembles the kernel whole, and caches it.
+        // SAFETY: `ptx` is null-terminated, and both of the others are machine code a driver
+        // assembled: the artifact's, and the one assembled again from its PTX.
         let module = unsafe {
-            match load_cubin(&artifact.cubin) {
+            let loaded = match line_info {
+                true => load_cubin(&artifact.cubin),
+                false => cudarc::driver::result::module::load_data(artifact.ptx.as_ptr().cast()),
+            };
+            match loaded {
                 Err(err) if !poisons_device(err.0) => {
                     load_cubin(&self.compiler.assemble(&artifact.ptx, line_info)?.cubin)
                 }
